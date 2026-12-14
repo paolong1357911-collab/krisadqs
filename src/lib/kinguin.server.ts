@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { supabaseAdmin } from '@/integrations/supabase/client.server';
-import { kinguinEligible, kinguinPrice, kinguinProductSchema, kinguinRegion, type KinguinSettings } from './kinguin';
+import { kinguinEligible, kinguinPrice, kinguinProductSchema, kinguinRegion, kinguinSettingsSchema, type KinguinSettings } from './kinguin';
 import { steamReadableText } from './steam-details';
 import { GAME_GENRES } from './product-metadata';
 
@@ -12,7 +12,7 @@ export async function assertKinguinAdmin(client: SupabaseClient<Database>, userI
 export async function loadKinguinSettings() {
   const { data, error } = await supabaseAdmin.from('kinguin_settings').select('*').eq('id', 1).single();
   if (error) throw new Error('โหลดการตั้งค่า Kinguin ไม่สำเร็จ');
-  return data;
+  return kinguinSettingsSchema.parse(data);
 }
 export async function kinguinApi(path: string, environment: string, body?: object): Promise<unknown> {
   const key = environment === 'sandbox' ? process.env['KINGUIN_SANDBOX_API_KEY'] : process.env['KINGUIN_API_KEY'];

@@ -54,7 +54,7 @@ export const purchaseStoreProduct = createServerFn({ method:'POST' }).middleware
     if (error) throw error;
     return { orderId, status:'completed' };
   }
-  const { data: orderId, error } = await context.supabase.rpc('reserve_kinguin_order', { _product_id:data.productId, _request_id:data.requestId, _expected_price:data.expectedPrice, _payment_method:data.paymentMethod, _slip_path:data.slipPath ?? undefined });
+  const { data: orderId, error } = await context.supabase.rpc('reserve_kinguin_order', { _product_id:data.productId, _request_id:data.requestId, _expected_price:data.expectedPrice, _payment_method:data.paymentMethod, ...(data.slipPath ? { _slip_path: data.slipPath } : {}) });
   if (error || !orderId) throw new Error(error?.message ?? 'สร้างคำสั่งซื้อไม่สำเร็จ');
   if (data.paymentMethod === 'slip') return { orderId,status:'pending_payment' };
   return fulfillKinguinOrder(orderId);
