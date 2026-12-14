@@ -1,0 +1,9 @@
+import {useState} from 'react';
+import {useQueryClient,useSuspenseQuery} from '@tanstack/react-query';
+import {Trash2} from 'lucide-react';
+import {toast} from 'sonner';
+import {Button} from '@/components/ui/button';
+import {supabase} from '@/integrations/supabase/client';
+import {adminReviewsQuery} from '@/lib/reviews.queries';
+import {ReviewStars} from '@/components/store/ReviewsSection';
+export function ReviewsPanel() {const {data}=useSuspenseQuery(adminReviewsQuery());const qc=useQueryClient();const [busy,setBusy]=useState<string|null>(null);async function remove(id:string){if(!window.confirm('ลบรีวิวนี้ถาวร?'))return;setBusy(id);try{const result=await supabase.from('reviews').delete().eq('id',id).select('id');if(result.error || !result.data?.length)throw new Error();await Promise.all([qc.invalidateQueries({queryKey:['admin-reviews']}),qc.invalidateQueries({queryKey:['public-reviews']}),qc.invalidateQueries({queryKey:['own-reviews']})]);toast.success('ลบรีวิวแล้ว');}catch{toast.error('ลบรีวิวไม่สำเร็จ');}finally{setBusy(null);}}return <section><h2 className="mb-5 text-xl font-semibold">จัดการรีวิว ({data.length})</h2>{!data.length && <p className="py-10 text-muted-foreground">ยังไม่มีรีวิว</p>}<div className="space-y-4">{data.map(r=><article key={r.id} className="rounded-lg border border-border bg-card p-4"><div className="flex items-start justify-between gap-4"><div className="min-w-0"><ReviewStars rating={r.rating}/><p className="mt-3 break-words text-sm font-medium">{r.display_name} · {r.scope==='store'?'รีวิวร้าน':'รีวิวเกม'}</p><p className="mt-2 whitespace-pre-wrap break-words text-sm">{r.body}</p><p className="mt-3 break-all text-xs text-muted-foreground">คำสั่งซื้อ {r.order_id} · {new Date(r.created_at).toLocaleDateString('th-TH')}</p></div><Button variant="destructive" size="icon" aria-label={`ลบรีวิว ${r.display_name}`} disabled={busy===r.id} onClick={()=>remove(r.id)}><Trash2/></Button></div></article>)}</div></section>;}

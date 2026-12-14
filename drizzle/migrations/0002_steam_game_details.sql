@@ -1,0 +1,1 @@
+ALTER TABLE public.products ADD COLUMN pc_requirements_minimum text NOT NULL DEFAULT '', ADD COLUMN pc_requirements_recommended text NOT NULL DEFAULT '', ADD COLUMN about_the_game text NOT NULL DEFAULT '', ADD COLUMN steam_features text[] NOT NULL DEFAULT '{}';

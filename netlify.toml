@@ -1,0 +1,5 @@
+[build]
+  command = "bun run build"
+  # On Netlify, the nitro build writes static client assets to dist/ and the
+  # SSR server handler to .netlify/functions-internal (picked up automatically).
+  publish = "dist"

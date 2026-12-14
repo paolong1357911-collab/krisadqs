@@ -1,0 +1,15 @@
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { BarChart3, Receipt, RefreshCw } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { supabase } from '@/integrations/supabase/client';
+import { formatTHB } from '@/data/products';
+import { salesDateRange } from '@/lib/store-management';
+import { adminField } from './ProductEditor';
+export function SalesPanel(){
+  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'});
+  const [from,setFrom]=useState(today.slice(0,7)+'-01');const [to,setTo]=useState(today);
+  const sales=useQuery({queryKey:['admin-sales',from,to],queryFn:async()=>{const range=salesDateRange(from,to);const {data,error}=await supabase.rpc('admin_sales_summary',{_from:range.from,_to:range.to});if(error)throw error;return data??[];}});
+  const total=sales.data?.[0];
+  return <section className="space-y-6"><div className="flex flex-wrap items-end gap-3"><label className="space-y-1 text-sm">ตั้งแต่วันที่<input type="date" value={from} onChange={e=>setFrom(e.target.value)} className={adminField}/></label><label className="space-y-1 text-sm">ถึงวันที่<input type="date" value={to} onChange={e=>setTo(e.target.value)} className={adminField}/></label><Button variant="outline" size="icon" aria-label="อัปเดตยอดขาย" onClick={()=>sales.refetch()}><RefreshCw className={sales.isFetching?'animate-spin':''}/></Button></div>{sales.isError?<p role="alert" className="text-destructive">ไม่สามารถโหลดรายงานได้ กรุณาตรวจช่วงวันที่แล้วลองอีกครั้ง</p>:<><div className="grid gap-4 sm:grid-cols-2"><div className="rounded-lg border border-border bg-card p-5"><p className="flex items-center gap-2 text-sm text-muted-foreground"><BarChart3 className="size-4"/>ยอดขายรวม</p><p className="mt-3 text-3xl font-semibold text-primary">{sales.isPending?'…':formatTHB(Number(total?.revenue??0))}</p></div><div className="rounded-lg border border-border bg-card p-5"><p className="flex items-center gap-2 text-sm text-muted-foreground"><Receipt className="size-4"/>คำสั่งซื้อ</p><p className="mt-3 text-3xl font-semibold">{sales.isPending?'…':Number(total?.order_count??0).toLocaleString('th-TH')}</p></div></div><h2 className="text-xl font-semibold">ยอดขายแยกสินค้า</h2><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b border-border text-muted-foreground"><tr><th className="p-3">สินค้า</th><th className="p-3 text-right">จำนวนขาย</th><th className="p-3 text-right">ยอดขาย</th></tr></thead><tbody>{sales.data?.filter(r=>r.product_title).map(r=><tr key={r.product_title} className="border-b border-border"><td className="p-3">{r.product_title}</td><td className="p-3 text-right">{r.quantity}</td><td className="p-3 text-right text-primary">{formatTHB(Number(r.product_revenue))}</td></tr>)}</tbody></table>{!sales.isPending&&!total?.order_count&&<p className="py-12 text-center text-muted-foreground">ยังไม่มีคำสั่งซื้อในช่วงวันที่นี้</p>}</div></>}</section>;
+}

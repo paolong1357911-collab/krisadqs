@@ -1,0 +1,16 @@
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS key_region text NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS thailand_activation text NOT NULL DEFAULT 'unverified', ADD COLUMN IF NOT EXISTS genres text[] NOT NULL DEFAULT '{}';
+ALTER TABLE public.products ADD CONSTRAINT products_activation_valid CHECK (thailand_activation IN ('unverified','supported','unsupported'));
+CREATE TABLE public.reviews (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL DEFAULT auth.uid(), order_id uuid NOT NULL REFERENCES public.orders(id), scope text NOT NULL CHECK(scope IN ('store','game')), rating integer NOT NULL CHECK(rating BETWEEN 1 AND 5), body text NOT NULL CHECK(char_length(btrim(body)) BETWEEN 1 AND 2000), display_name text NOT NULL CHECK(char_length(btrim(display_name)) BETWEEN 1 AND 60), created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(order_id,scope));
+GRANT SELECT,INSERT,DELETE ON public.reviews TO authenticated;
+GRANT ALL ON public.reviews TO service_role;
+ALTER TABLE public.reviews ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Owners and admins read reviews" ON public.reviews FOR SELECT TO authenticated USING (user_id=auth.uid() OR public.has_role(auth.uid(),'admin'));
+CREATE POLICY "Buyers submit reviews" ON public.reviews FOR INSERT TO authenticated WITH CHECK (user_id=auth.uid() AND EXISTS(SELECT 1 FROM public.orders o WHERE o.id=order_id AND o.user_id=auth.uid() AND (scope='store' OR o.product_id IS NOT NULL)));
+CREATE POLICY "Admins delete reviews" ON public.reviews FOR DELETE TO authenticated USING(public.has_role(auth.uid(),'admin'));
+CREATE INDEX reviews_scope_created_idx ON public.reviews(scope,created_at DESC);
+CREATE OR REPLACE FUNCTION public.public_reviews(_product_id uuid DEFAULT NULL, _offset integer DEFAULT 0) RETURNS TABLE(id uuid,rating integer,body text,display_name text,scope text,product_title text,created_at timestamptz) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT r.id,r.rating,r.body,r.display_name,r.scope,o.product_title,r.created_at FROM public.reviews r JOIN public.orders o ON o.id=r.order_id WHERE (_product_id IS NULL AND r.scope='store') OR (_product_id IS NOT NULL AND r.scope='game' AND o.product_id=_product_id) ORDER BY r.created_at DESC,r.id LIMIT 10 OFFSET greatest(0,least(_offset,100000)) $$;
+REVOKE ALL ON FUNCTION public.public_reviews(uuid,integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.public_reviews(uuid,integer) TO anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION public.review_summary(_product_id uuid DEFAULT NULL) RETURNS TABLE(total bigint,average numeric) LANGUAGE sql STABLE SECURITY DEFINER SET search_path=public AS $$ SELECT count(*),coalesce(round(avg(r.rating),2),0) FROM public.reviews r JOIN public.orders o ON o.id=r.order_id WHERE (_product_id IS NULL AND r.scope='store') OR (_product_id IS NOT NULL AND r.scope='game' AND o.product_id=_product_id) $$;
+REVOKE ALL ON FUNCTION public.review_summary(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.review_summary(uuid) TO anon,authenticated,service_role;
